@@ -6,3 +6,5 @@ O código neste repositório refere-se ao trabalho final do Laboratório de Sist
 O objetivo do projeto é criar um sistema que gerencie estações de recarga para carros elétricos, de forma simplificada, a fim de trabalhar conceitos como o gerenciamento de threads POSIX (pthread.h) e sincronismo.
 
 Mais informações no arquivo `Projeto_Recarga_Veiculos.pdf`.
+
+_Criado por: Ana Victória Evangelista Araújo_
