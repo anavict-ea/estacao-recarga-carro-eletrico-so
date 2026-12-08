@@ -17,15 +17,15 @@
 #include <pthread.h>
 #include <semaphore.h>
 
-// ============================================================================
+
 // CONSTANTES DO CENARIO
-// ============================================================================
+
 const int NUM_ESTACOES = 4;     // 4 estacoes de recarga disponiveis
 const int POTENCIA_MAX = 100;   // Capacidade eletrica total: 100 kW
 
-// ============================================================================
+
 // ESTRUTURA DE DADOS DO VEICULO (argumento passado para cada thread)
-// ============================================================================
+
 struct Veiculo {
     int id;                     // Identificador do veiculo (1, 2, 3, ...)
     int potencia;               // Potencia solicitada (kW)
@@ -35,9 +35,9 @@ struct Veiculo {
     sem_t sem_liberado;         // Semaforo privado para espera bloqueante (sem busy waiting)
 };
 
-// ============================================================================
+
 // RECURSOS COMPARTILHADOS E MECANISMOS DE SINCRONIZACAO
-// ============================================================================
+
 
 // Utilizar vector para implementar as vagas da estacao de recarga (4)
 // 0 = estacao livre; > 0 = ID do veiculo ocupando a estacao
@@ -56,9 +56,9 @@ sem_t sem_log;       // Semaforo binario para sincronizar a escrita no log
 std::chrono::steady_clock::time_point inicio_simulacao;
 std::ofstream arquivo_log;
 
-// ============================================================================
+
 // FUNCOES AUXILIARES
-// ============================================================================
+
 
 // Retorna o tempo decorrido desde o inicio da simulacao em segundos
 double tempo_decorrido() {
@@ -146,9 +146,9 @@ void escalonar_fila_espera() {
     }
 }
 
-// ============================================================================
+
 // FUNCAO EXECUTADA POR CADA THREAD (VEICULO)
-// ============================================================================
+
 void* rotina_veiculo(void* arg) {
     Veiculo* v = (Veiculo*) arg;
 
@@ -257,9 +257,9 @@ void* rotina_veiculo(void* arg) {
     pthread_exit(NULL);
 }
 
-// ============================================================================
+
 // EXECUCAO DE UM CENARIO DE SIMULACAO
-// ============================================================================
+
 void executar_simulacao(const std::string& nome_cenario,
                         const std::string& nome_arquivo_log,
                         std::vector<Veiculo> veiculos) {
@@ -336,9 +336,9 @@ void executar_simulacao(const std::string& nome_cenario,
     }
 }
 
-// ============================================================================
+
 // DEFINICAO DOS CENARIOS DE TESTE (Secoes 5 e 8 do Roteiro)
-// ============================================================================
+
 
 // Cenario 1: Cenario inicial da tabela do roteiro (V1 a V8) com chegadas aleatorias
 std::vector<Veiculo> criar_cenario_base() {
@@ -413,9 +413,9 @@ std::vector<Veiculo> criar_cenario_alta_concorrencia() {
     return v;
 }
 
-// ============================================================================
+
 // FUNCAO PRINCIPAL
-// ============================================================================
+
 int main(int argc, char* argv[]) {
     std::srand(42); // Semente fixa para reprodutibilidade (substituivel por time(NULL))
 
