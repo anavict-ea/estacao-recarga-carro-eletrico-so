@@ -310,13 +310,12 @@ std::vector<Veiculo> criar_cenario_base() {
             int passo = (std::rand() % 10) * 250;
             acumulado_ms += passo;
         }
-        int vai_atrasar = (std::rand() % 10); // chance de 10% que veiculos atrasem e cheguem no meio do cenario
+        int vai_atrasar = (std::rand() % 20); // chance de 10% que veiculos atrasem e cheguem no meio do cenario
         int atraso = 0;
 
         if (vai_atrasar == 4) {
             atraso = (std::rand() % 8) * 625; // ate 5 segundos de atraso, baseado na duracao dos logs anteriores
         }
-
 
         v[i].atraso_chegada_ms = acumulado_ms + atraso;
     }
@@ -358,18 +357,28 @@ std::vector<Veiculo> criar_cenario_limite_estacoes() {
     };
 }
 
-// Cenario 5: Alta concorrencia (14 veiculos com perfis variados e chegadas em rajadas)
+// Cenario 5: Alta concorrencia (50 veiculos com perfis aleatorios e chegadas em rajadas)
 std::vector<Veiculo> criar_cenario_alta_concorrencia() {
-    std::vector<int> potencias = {30, 40, 50, 20, 60, 25, 35, 50, 20, 45, 30, 60, 20, 40};
-    std::vector<int> tempos    = { 2,  3,  2,  1,  3,  2,  2,  3,  1,  2,  2,  3,  1,  2};
     std::vector<Veiculo> v;
-    for (size_t i = 0; i < potencias.size(); i++) {
-        int atraso = (i / 4) * 300 + (std::rand() % 2) * 100;
-        v.push_back({(int)i + 1, potencias[i], tempos[i], atraso, -1, {}});
+    int acumulado_ms = 0;
+    for (size_t i = 0; i < 50; i++) {
+        int potencia = (std::rand() % 50) + 15; //pot min = 15 max = 65
+        int tempo = (std::rand() % 5) + 1; //tempo min = 1 max = 6
+
+        int passo = (std::rand() % 10) * 250;
+        acumulado_ms += passo;
+
+        int vai_atrasar = (std::rand() % 20); // chance de 5% que veiculos atrasem e cheguem no meio do cenario
+        int atraso = 0;
+
+        if (vai_atrasar == 11) {
+            atraso = (std::rand() % 20) * 500; // ate 10 segundos de atraso, baseado na duracao dos logs anteriores
+        }
+
+        v.push_back({(int)i + 1, potencia, tempo, (acumulado_ms + atraso), -1, {}});
     }
     return v;
 }
-
 
 // FUNCAO PRINCIPAL
 
@@ -394,7 +403,7 @@ int main(int argc, char* argv[]) {
         executar_simulacao("4 - Limite de Estacoes (V > E com Potencia Disponivel)",
                            "log_cenario4_estacoes.txt", criar_cenario_limite_estacoes());
     } else if (opcao == "5") {
-        executar_simulacao("5 - Alta Concorrencia (14 Veiculos em Rajadas)",
+        executar_simulacao("5 - Alta Concorrencia (50 veiculos aleatorios)",
                            "log_cenario5_alta_concorrencia.txt", criar_cenario_alta_concorrencia());
     } else if (opcao == "todos") {
         executar_simulacao("1 - Cenario Base do Roteiro (V1 a V8, chegadas aleatorias)",
@@ -405,7 +414,7 @@ int main(int argc, char* argv[]) {
                            "log_cenario3_potencia.txt", criar_cenario_limite_potencia());
         executar_simulacao("4 - Limite de Estacoes (V > E com Potencia Disponivel)",
                            "log_cenario4_estacoes.txt", criar_cenario_limite_estacoes());
-        executar_simulacao("5 - Alta Concorrencia (14 Veiculos em Rajadas)",
+        executar_simulacao("5 - Alta Concorrencia (50 veiculos aleatorios)",
                            "log_cenario5_alta_concorrencia.txt", criar_cenario_alta_concorrencia());
     } else {
         std::cout << "Uso: ./simulador [1|2|3|4|5|todos]\n";
