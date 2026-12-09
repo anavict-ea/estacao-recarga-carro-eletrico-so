@@ -1,4 +1,3 @@
-// 05-12 17-24 Ana Victoria
 // Sistema de Gerenciamento de Estacoes de Recarga
 // Disciplina: Sistemas Operacionais - Projeto Pratico
 // Compilacao: g++ -Wall -Wextra -pthread -std=c++17 main.cpp -o simulador
@@ -17,40 +16,31 @@
 #include <pthread.h>
 #include <semaphore.h>
 
-
-// CONSTANTES DO CENARIO
-
-const int NUM_ESTACOES = 4;     // 4 estacoes de recarga disponiveis
-const int POTENCIA_MAX = 100;   // Capacidade eletrica total: 100 kW
+const int NUM_ESTACOES = 4;
+const int POTENCIA_MAX = 100;
 
 
-// ESTRUTURA DE DADOS DO VEICULO (argumento passado para cada thread)
-
+// ESTRUTURA DE DADOS DO VEICULO
 struct Veiculo {
-    int id;                     // Identificador do veiculo (1, 2, 3, ...)
-    int potencia;               // Potencia solicitada (kW)
-    int tempo_recarga;          // Tempo de recarga (segundos)
-    int atraso_chegada_ms;      // Instante de chegada em milissegundos
-    int estacao_alocada;        // Indice da estacao alocada (0 a 3, ou -1)
-    sem_t sem_liberado;         // Semaforo privado para espera bloqueante (sem busy waiting)
+    int id;
+    int potencia;
+    int tempo_recarga;
+    int atraso_chegada_ms;
+    int estacao_alocada;
+    sem_t sem_liberado;
 };
 
 
 // RECURSOS COMPARTILHADOS E MECANISMOS DE SINCRONIZACAO
 
-
-// Utilizar vector para implementar as vagas da estacao de recarga (4)
-// 0 = estacao livre; > 0 = ID do veiculo ocupando a estacao
 std::vector<int> estacoes(NUM_ESTACOES, 0);
 int potencia_em_uso = 0;
-
-// Fila de veiculos bloqueados aguardando estacao livre e/ou potencia disponivel
 std::vector<Veiculo*> fila_espera;
 
-// Mecanismos de sincronizacao (Pthreads Mutex + Semaforos POSIX)
+// Mecanismos de sincronizacao
 pthread_mutex_t mutex_estado = PTHREAD_MUTEX_INITIALIZER;
-sem_t sem_estacoes;  // Semaforo contador das 4 estacoes de recarga
-sem_t sem_log;       // Semaforo binario para sincronizar a escrita no log
+sem_t sem_estacoes;
+sem_t sem_log;
 
 // Controle de tempo relativo e arquivo de registro (log)
 std::chrono::steady_clock::time_point inicio_simulacao;
@@ -58,17 +48,12 @@ std::ofstream arquivo_log;
 
 
 // FUNCOES AUXILIARES
-
-
-// Retorna o tempo decorrido desde o inicio da simulacao em segundos
 double tempo_decorrido() {
     auto agora = std::chrono::steady_clock::now();
     std::chrono::duration<double> diff = agora - inicio_simulacao;
     return diff.count();
 }
 
-// Registra uma linha no terminal e no arquivo de log de forma sincronizada
-// Hierarquia de travas: sempre mutex_estado -> sem_log (nunca o inverso)
 void registrar_log(const std::string& mensagem, int pot_total_atual) {
     sem_wait(&sem_log);
 
@@ -88,7 +73,6 @@ void registrar_log(const std::string& mensagem, int pot_total_atual) {
     sem_post(&sem_log);
 }
 
-// Procura a primeira estacao livre no vector (deve ser chamada sob mutex_estado)
 int encontrar_estacao_livre() {
     for (int i = 0; i < NUM_ESTACOES; i++) {
         if (estacoes[i] == 0) {
@@ -98,7 +82,6 @@ int encontrar_estacao_livre() {
     return -1;
 }
 
-// Conta quantas estacoes estao livres no momento (deve ser chamada sob mutex_estado)
 int contar_estacoes_livres() {
     int livres = 0;
     for (int i = 0; i < NUM_ESTACOES; i++) {
@@ -109,10 +92,8 @@ int contar_estacoes_livres() {
     return livres;
 }
 
-// Aloca atomicamente estacao + potencia para um veiculo (chamada sob mutex_estado)
-// Invariante: so chamada quando existe estacao livre e potencia suficiente.
 void alocar_recursos(Veiculo* v, int idx_estacao) {
-    sem_wait(&sem_estacoes); // Decrementa semaforo contador de vagas (nunca bloqueia aqui)
+    sem_wait(&sem_estacoes); // Decrementa semaforo contador de vagas
     estacoes[idx_estacao] = v->id;
     potencia_em_uso += v->potencia;
     v->estacao_alocada = idx_estacao;
@@ -123,9 +104,6 @@ void alocar_recursos(Veiculo* v, int idx_estacao) {
     registrar_log(msg.str(), potencia_em_uso);
 }
 
-// Verifica a fila de espera (politica First-Fit por ordem de chegada) e acorda
-// todos os veiculos que agora possuem estacao livre e potencia suficiente.
-// Deve ser chamada sob mutex_estado.
 void escalonar_fila_espera() {
     auto it = fila_espera.begin();
     while (it != fila_espera.end()) {
@@ -136,19 +114,17 @@ void escalonar_fila_espera() {
 
         Veiculo* aguardando = *it;
         if (potencia_em_uso + aguardando->potencia <= POTENCIA_MAX) {
-            // Pre-reserva atomica (passagem de bastao) antes de acordar a thread
             alocar_recursos(aguardando, idx_estacao);
             it = fila_espera.erase(it);
-            sem_post(&aguardando->sem_liberado); // Desbloqueia a thread do veiculo
+            sem_post(&aguardando->sem_liberado);
         } else {
-            ++it; // Tenta o proximo veiculo da fila (First-Fit)
+            ++it;
         }
     }
 }
 
 
-// FUNCAO EXECUTADA POR CADA THREAD (VEICULO)
-
+// ROTINA DE EXECUÇÃO DOS VEÍCULOS
 void* rotina_veiculo(void* arg) {
     Veiculo* v = (Veiculo*) arg;
 
@@ -157,12 +133,10 @@ void* rotina_veiculo(void* arg) {
         usleep(v->atraso_chegada_ms * 1000);
     }
 
-    // ------------------------------------------------------------------------
-    // REGIAO CRITICA 1: Chegada, verificacao e solicitacao de recursos
-    // ------------------------------------------------------------------------
+    //Chegada, verificacao e solicitacao de recursos
     pthread_mutex_lock(&mutex_estado);
 
-    // Passo 1: Registrar a chegada do veiculo ao estacionamento
+    //Registrar a chegada do veiculo ao estacionamento
     {
         std::ostringstream msg;
         msg << "V" << v->id << " chegou ao estacionamento (solicita "
@@ -170,59 +144,35 @@ void* rotina_veiculo(void* arg) {
         registrar_log(msg.str(), potencia_em_uso);
     }
 
-    // Passo 2: Solicitar uma estacao de recarga e a potencia eletrica necessaria
+    //Solicitar uma estacao de recarga e a potencia eletrica necessaria
     int idx_estacao = encontrar_estacao_livre();
     bool precisa_esperar = false;
 
     if (idx_estacao != -1 && (potencia_em_uso + v->potencia <= POTENCIA_MAX)) {
-        // Passo 4 (entrada direta): Ocupar estacao e reservar potencia
+        //Ocupar estacao e reservar potencia
         alocar_recursos(v, idx_estacao);
     } else {
         // Nao ha estacao livre ou potencia suficiente: entra na fila de espera
         precisa_esperar = true;
         fila_espera.push_back(v);
-
-        int livres = contar_estacoes_livres();
-        int pot_disp = POTENCIA_MAX - potencia_em_uso;
-        std::string motivo;
-        if (livres == 0 && pot_disp < v->potencia) {
-            motivo = "sem estacoes livres e potencia insuficiente";
-        } else if (livres == 0) {
-            motivo = "todas as estacoes ocupadas";
-        } else {
-            motivo = "potencia eletrica insuficiente";
-        }
-
-        std::ostringstream msg;
-        msg << "V" << v->id << " aguardando recursos (" << motivo
-            << "; solicita " << v->potencia << " kW, disponivel: "
-            << pot_disp << " kW e " << livres << " estacoes).";
-        registrar_log(msg.str(), potencia_em_uso);
     }
 
     pthread_mutex_unlock(&mutex_estado);
 
-    // Passo 3: Aguardar de forma bloqueante (sem busy waiting) ate ser acordado
+    //  Aguardar ate ser acordado
     if (precisa_esperar) {
         sem_wait(&v->sem_liberado);
-        // Ao retornar de sem_wait, a estacao e a potencia ja foram reservadas
-        // atomicamente por escalonar_fila_espera() (Passo 4 concluido).
     }
 
-    // ------------------------------------------------------------------------
-    // FORA DA REGIAO CRITICA: Recarga concorrente (R6)
-    // ------------------------------------------------------------------------
-    // Passo 5: Realizar a recarga durante o tempo determinado
+    // Realizar a recarga durante o tempo determinado
     sleep(v->tempo_recarga);
 
-    // ------------------------------------------------------------------------
-    // REGIAO CRITICA 2: Finalizacao, liberacao de recursos e escalonamento
-    // ------------------------------------------------------------------------
+    // Finalizacao, liberacao de recursos e escalonamento
     pthread_mutex_lock(&mutex_estado);
 
     int estacao_usada = v->estacao_alocada;
 
-    // Passo 6: Finalizar a recarga e liberar a estacao e a potencia utilizada
+    // Finalizar a recarga e liberar a estacao e a potencia utilizada
     {
         std::ostringstream msg;
         msg << "V" << v->id << " finalizou recarga na estacao "
@@ -245,7 +195,7 @@ void* rotina_veiculo(void* arg) {
     // Verifica se veiculos na fila de espera ja podem iniciar a recarga
     escalonar_fila_espera();
 
-    // Passo 7: Registrar a saida do veiculo
+    //Registrar a saida do veiculo
     {
         std::ostringstream msg;
         msg << "V" << v->id << " saiu do estacionamento.";
@@ -292,7 +242,7 @@ void executar_simulacao(const std::string& nome_cenario,
     int n = (int) veiculos.size();
     std::vector<pthread_t> threads(n);
 
-    // Inicializa semaforo privado de cada veiculo
+    // Inicializa semaforo de cada veiculo
     for (int i = 0; i < n; i++) {
         veiculos[i].estacao_alocada = -1;
         sem_init(&veiculos[i].sem_liberado, 0, 0);
@@ -300,7 +250,7 @@ void executar_simulacao(const std::string& nome_cenario,
 
     inicio_simulacao = std::chrono::steady_clock::now();
 
-    // Cria uma thread independente para cada veiculo (estilo YoLinux Pthreads)
+    // Cria uma thread independente para cada veiculo
     for (int i = 0; i < n; i++) {
         int rc = pthread_create(&threads[i], NULL, rotina_veiculo, (void*) &veiculos[i]);
         if (rc) {
@@ -337,10 +287,9 @@ void executar_simulacao(const std::string& nome_cenario,
 }
 
 
-// DEFINICAO DOS CENARIOS DE TESTE (Secoes 5 e 8 do Roteiro)
+// CENARIOS DE TESTE
 
-
-// Cenario 1: Cenario inicial da tabela do roteiro (V1 a V8) com chegadas aleatorias
+// Cenario 1: tabela do roteiro
 std::vector<Veiculo> criar_cenario_base() {
     std::vector<Veiculo> v = {
         {1, 30, 5, 0, -1, {}},
@@ -353,15 +302,23 @@ std::vector<Veiculo> criar_cenario_base() {
         {8, 20, 5, 0, -1, {}}
     };
 
-    // Gera intervalos aleatorios de chegada (0ms, 250ms, 500ms ou 750ms),
-    // permitindo chegadas simultaneas quando o passo sorteado e 0
+    // Gera intervalos 10 intervalos aleatorios de chegada para maior variabilidade
+    // permite chegadas simultaneas
     int acumulado_ms = 0;
     for (size_t i = 0; i < v.size(); i++) {
         if (i > 0) {
-            int passo = (std::rand() % 4) * 250;
+            int passo = (std::rand() % 10) * 250;
             acumulado_ms += passo;
         }
-        v[i].atraso_chegada_ms = acumulado_ms;
+        int vai_atrasar = (std::rand() % 10); // chance de 10% que veiculos atrasem e cheguem no meio do cenario
+        int atraso = 0;
+
+        if (vai_atrasar == 4) {
+            atraso = (std::rand() % 8) * 625// ate 5 segundos de atraso, baseado na duracao dos logs anteriores
+        }
+
+
+        v[i].atraso_chegada_ms = acumulado_ms + atraso;
     }
     return v;
 }
@@ -417,7 +374,7 @@ std::vector<Veiculo> criar_cenario_alta_concorrencia() {
 // FUNCAO PRINCIPAL
 
 int main(int argc, char* argv[]) {
-    std::srand(42); // Semente fixa para reprodutibilidade (substituivel por time(NULL))
+    std::srand(42); // Semente fixa para reprodutibilidade
 
     std::string opcao = "1";
     if (argc > 1) {
