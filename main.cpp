@@ -314,7 +314,7 @@ std::vector<Veiculo> criar_cenario_base() {
         int atraso = 0;
 
         if (vai_atrasar == 4) {
-            atraso = (std::rand() % 8) * 625// ate 5 segundos de atraso, baseado na duracao dos logs anteriores
+            atraso = (std::rand() % 8) * 625; // ate 5 segundos de atraso, baseado na duracao dos logs anteriores
         }
 
 
